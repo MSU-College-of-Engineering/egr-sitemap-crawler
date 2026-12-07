@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sitemap Crawler</title>
+<style>
+  :root {
+    --green: #18453b; --green-2: #0b7a5b; --ink: #1d2327; --muted: #5d6a70;
+    --line: #d9e0dd; --bg: #f4f6f5; --card: #fff; --warn: #9a5b00; --bad: #a12a2a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         color: var(--ink); background: var(--bg); }
+  header { background: var(--green); color: #fff; padding: 18px 24px; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: .2px; }
+  header p { margin: 2px 0 0; opacity: .8; font-size: 13px; }
+  main { max-width: 980px; margin: 24px auto; padding: 0 16px; display: grid; gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+  label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+  .hint { color: var(--muted); font-size: 12.5px; font-weight: 400; }
+  textarea, input { width: 100%; font: inherit; padding: 9px 11px; border: 1px solid var(--line);
+                    border-radius: 7px; background: #fff; color: var(--ink); }
+  textarea { min-height: 120px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13.5px; }
+  textarea:focus, input:focus { outline: 2px solid var(--green-2); outline-offset: -1px; }
+  .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 16px; }
+  @media (max-width: 720px) { .row { grid-template-columns: 1fr 1fr; } }
+  .actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; align-items: center; }
+  button, .btn { font: inherit; font-weight: 600; border: 0; border-radius: 7px; padding: 10px 18px;
+                 cursor: pointer; text-decoration: none; display: inline-block; }
+  .primary { background: var(--green); color: #fff; }
+  .primary:hover { background: #10352d; }
+  .secondary { background: #e6ecea; color: var(--ink); }
+  button:disabled { opacity: .5; cursor: default; }
+  #msg { color: var(--bad); font-size: 13.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+  .pill { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; background: #eef1f0; }
+  .running { background: #e4f3ee; color: var(--green-2); }
+  .done { background: var(--green); color: #fff; }
+  .error, .cancelled { background: #f9e5e5; color: var(--bad); }
+  .note { color: var(--warn); font-size: 12.5px; }
+  details { margin-top: 6px; }
+  details ol { max-height: 260px; overflow: auto; margin: 6px 0 0; padding-left: 26px;
+               font: 12.5px/1.6 ui-monospace, Menlo, Consolas, monospace; }
+  details a { color: var(--green-2); }
+  .small { font-size: 12.5px; color: var(--muted); }
+  #results { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sitemap Crawler</h1>
+  <p>Crawl a site section and download its sitemap as an Excel tracker tab (TART format).</p>
+</header>
+<main>
+  <section class="card">
+    <label for="urls">Website URLs <span class="hint">one per line, each becomes its own tab</span></label>
+    <textarea id="urls" placeholder="https://www.egr.msu.edu/hatlab/
+https://www.egr.msu.edu/emrg/"></textarea>
+
+    <div class="row">
+      <div><label for="date">Migration Start Date</label><input id="date" type="date" value="{{ today }}"></div>
+      <div><label for="reviewer">Internal Reviewer</label><input id="reviewer" placeholder="ASHLEY"></div>
+      <div><label for="migrator">Content Migration</label><input id="migrator" placeholder="SIDDHESH"></div>
+      <div><label for="max">Page limit per site</label><input id="max" type="number" min="10" max="5000" value="600"></div>
+    </div>
+
+    <div class="actions">
+      <button id="go" class="primary">Crawl</button>
+      <button id="stop" class="secondary" disabled>Stop</button>
+      <span id="msg" role="status"></span>
+    </div>
+  </section>
+
+  <section class="card" id="results">
+    <table>
+      <thead><tr><th>Tab</th><th>Site</th><th>Status</th><th>Pages found</th><th>Checked</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="actions">
+      <a id="dl" class="btn primary" style="display:none">Download Excel</a>
+      <span class="small" id="dlnote"></span>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let job = null, timer = null;
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+$('go').onclick = async () => {
+  $('msg').textContent = '';
+  const body = {
+    urls: $('urls').value, date: $('date').value, reviewer: $('reviewer').value,
+    migrator: $('migrator').value, max_pages: $('max').value,
+  };
+  const r = await fetch('/crawl', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const data = await r.json();
+  if (!r.ok) { $('msg').textContent = data.error || 'Something went wrong.'; return; }
+  job = data.job;
+  $('go').disabled = true; $('stop').disabled = false;
+  $('results').style.display = 'block'; $('dl').style.display = 'none'; $('dlnote').textContent = '';
+  poll();
+};
+
+$('stop').onclick = async () => {
+  if (job) await fetch('/cancel/' + job, {method: 'POST'});
+  $('stop').disabled = true;
+};
+
+async function poll() {
+  clearTimeout(timer);
+  const r = await fetch('/status/' + job);
+  const s = await r.json();
+  render(s);
+  if (s.state === 'running') timer = setTimeout(poll, 1000);
+  else {
+    $('go').disabled = false; $('stop').disabled = true;
+    const ok = s.sites.filter(x => x.urls.length);
+    if (ok.length) {
+      $('dl').href = '/download/' + job + '.xlsx';
+      $('dl').style.display = 'inline-block';
+      $('dlnote').textContent = ok.length + ' tab' + (ok.length > 1 ? 's' : '') + ', '
+        + ok.reduce((n, x) => n + x.urls.length, 0) + ' URLs';
+    } else {
+      $('msg').textContent = 'No pages were found. Check the URL, and that you are on the MSU network or VPN.';
+    }
+  }
+}
+
+function render(s) {
+  $('rows').innerHTML = s.sites.map((x, i) => {
+    let extra = '';
+    if (x.hit_limit) extra += '<div class="note">Stopped at the page limit; raise it and crawl again for the full list.</div>';
+    if (x.errors.length) extra += '<details><summary class="small">' + x.errors.length + ' fetch problem(s)</summary><ol>'
+      + x.errors.map(e => '<li>' + esc(e) + '</li>').join('') + '</ol></details>';
+    if (x.urls.length) extra += '<details><summary class="small">Show URLs</summary><ol>'
+      + x.urls.map(u => '<li><a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u) + '</a></li>').join('') + '</ol></details>';
+    const xml = x.urls.length ? '<a class="small" href="/download/' + job + '/' + i + '.xml">XML</a>' : '';
+    return '<tr><td><b>' + esc(x.title) + '</b></td><td>' + esc(x.url) + extra + '</td>'
+      + '<td>' + (x.state === 'done' && !x.urls.length
+          ? '<span class="pill error">no pages</span>'
+          : '<span class="pill ' + esc(x.state) + '">' + esc(x.state) + '</span>') + '</td>'
+      + '<td>' + x.found + '</td><td>' + x.checked + (x.state === 'running' ? ' <span class="small">(' + x.queued + ' queued)</span>' : '') + '</td>'
+      + '<td>' + xml + '</td></tr>';
+  }).join('');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EGR Sitemap Crawler</title>
+<meta name="description" content="Crawl an EGR research site and download its sitemap as a migration tracker Excel tab.">
+<style>
+  :root {
+    --green: #18453b; --green-2: #0b7a5b; --ink: #1d2327; --muted: #5d6a70;
+    --line: #d9e0dd; --bg: #f4f6f5; --card: #fff; --code: #eef2f0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #e7ecea; --muted: #a3b0ab; --line: #34403c; --bg: #141a18; --card: #1c2421; --code: #26302c; --green-2: #5fc9a5; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bg); }
+  header { background: #18453b; color: #fff; padding: 28px 16px; }
+  header .wrap, main { max-width: 820px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: .2px; }
+  header p { margin: 6px 0 0; opacity: .85; }
+  main { padding: 24px 16px 48px; display: grid; gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
+  h2 { margin: 0 0 12px; font-size: 18px; }
+  ol { margin: 0; padding-left: 22px; display: grid; gap: 12px; }
+  .bm { display: inline-block; background: var(--green); color: #fff; text-decoration: none; font-weight: 650;
+        padding: 10px 18px; border-radius: 8px; cursor: grab; border: 2px dashed rgba(255,255,255,.5); margin: 6px 0; }
+  .bm:active { cursor: grabbing; }
+  .muted { color: var(--muted); font-size: 14px; }
+  kbd, code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; background: var(--code); padding: 1px 6px; border-radius: 5px; }
+  button { font: inherit; font-size: 14px; font-weight: 600; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+           border-radius: 7px; padding: 6px 12px; cursor: pointer; }
+  ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  td, th { text-align: left; border-bottom: 1px solid var(--line); padding: 6px 8px; }
+  th { color: var(--muted); font-weight: 600; }
+  .warn { border-left: 4px solid #c88a00; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>EGR Sitemap Crawler</h1>
+  <p>Crawl an EGR research site and download its sitemap as a migration tracker tab in the TART format.</p>
+</div></header>
+<main>
+  <section class="card">
+    <h2>Set it up once</h2>
+    <p>Drag this button onto your browser's bookmarks bar:</p>
+    <a class="bm" id="bm" href="#" title="Drag me to your bookmarks bar">EGR Sitemap Crawler</a>
+    <p class="muted">Can't see the bookmarks bar? Press <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> (Mac) or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> (Windows).
+      If dragging doesn't work, <button id="copy" type="button">copy the bookmark code</button>, add a new bookmark, and paste it as the URL.</p>
+  </section>
+
+  <section class="card">
+    <h2>Crawl a site</h2>
+    <ol>
+      <li>Connect to <b>EGR wifi or the EGR VPN</b>. The lab sites block requests from off campus.</li>
+      <li>Open the lab site you want, for example <code>https://www.egr.msu.edu/hatlab/</code>.</li>
+      <li>Click the <b>EGR Sitemap Crawler</b> bookmark. A panel opens on the right with that site filled in. Add more <code>egr.msu.edu</code> sites on new lines to get one tab per site.</li>
+      <li>Fill in the Migration Start Date, Internal Reviewer and Content Migration, then click <b>Crawl</b>. Keep the tab open until it finishes.</li>
+      <li>Click <b>Download Excel</b>. Copy the tab into the migration tracker in Excel: right-click the tab, choose <b>Move or Copy</b>, pick the tracker, and tick <b>Create a copy</b>.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>What you get</h2>
+    <table>
+      <tr><th>Row</th><th>Content</th></tr>
+      <tr><td>1</td><td>Site name, e.g. <code>HATLAB</code>, which is also the tab name</td></tr>
+      <tr><td>2&ndash;4</td><td>Migration Start Date, Internal Reviewer, Content Migration</td></tr>
+      <tr><td>6&ndash;7</td><td><code>Sitemap</code> heading, then the URL, DEV URL and Status header</td></tr>
+      <tr><td>8+</td><td>One row per page: a clickable URL, a blank DEV URL, and Status set to <code>Not Started</code></td></tr>
+    </table>
+    <p class="muted">Each site can also be downloaded as a standard XML sitemap.</p>
+  </section>
+
+  <section class="card">
+    <h2>What the crawler keeps</h2>
+    <ul>
+      <li>Every HTML page inside the site's folder (e.g. <code>/hatlab/&hellip;</code>) that loads normally and isn't marked <code>noindex</code>. It uses the page's canonical URL when it has one.</li>
+      <li>It skips files (PDF, images, Office documents, media), login, admin and search pages, feeds, and the publication list's export, sort and filter links.</li>
+      <li>It loads the home page several times, because many lab home pages show a random few features or profiles each time.</li>
+      <li>It stops at the page limit (600 by default) and warns you if it hits it.</li>
+    </ul>
+  </section>
+
+  <section class="card warn">
+    <h2>Why a bookmark?</h2>
+    <p class="muted">egr.msu.edu only answers requests from the campus network, so a server on the internet can't crawl it. The bookmark runs the crawler in your own browser, on your EGR connection. Nothing is sent anywhere else, and the Excel file is built on your computer.</p>
+  </section>
+</main>
+<script>
+  (function () {
+    var src = location.origin + "/crawler.js";
+    var code = "javascript:(function(){if(window.__egrSitemap){window.__egrSitemap.show();return;}var s=document.createElement('script');s.src='" +
+      src + "?v='+Date.now();document.body.appendChild(s);})();";
+    var bm = document.getElementById("bm");
+    bm.setAttribute("href", code);
+    bm.addEventListener("click", function (e) {
+      e.preventDefault();
+      alert("Drag this button to your bookmarks bar, then click it while you're on an egr.msu.edu lab site.");
+    });
+    document.getElementById("copy").addEventListener("click", function () {
+      var btn = this;
+      navigator.clipboard.writeText(code).then(function () { btn.textContent = "Copied"; }, function () { prompt("Copy this:", code); });
+    });
+  })();
+</script>
+</body>
+</html>
